@@ -2,12 +2,12 @@ American Dev Corp · ADC Notebook
 
 # ADC Notebook Support
 
-ADC Notebook is a free local notebook app for macOS 14 or later and iPhone with iOS 17 or later. No ADC account is needed.
+ADC Notebook is a free local notebook app for macOS 14 or later and iPhone and iPad with iOS/iPadOS 17 or later. No ADC account is needed.
 
 
 ## Getting started
 
-On iPhone, choose a notebook, then a section, then a page. Back returns through those screens. Use + to create a notebook or Insert to add tables, equations, photos and files to a page. Page Tools opens the checklist and calculator. Notes save automatically on this device; Mac also includes Save Library. Current editing focuses on writing; older drawing data is preserved in existing notebooks.
+On iPhone, choose a notebook, then a section, then a page. On a full-width iPad, choose a section in the notebook sidebar, then a page in the adjacent list. Narrow iPad windows use the same navigation stack as iPhone. The iPad checklist and calculator open in a closable inspector beside your note. Back returns through those screens. Use + to create a notebook or Insert to add tables, equations, photos and files to a page. Page Tools opens the checklist and calculator. Notes save automatically on this device; Mac also includes Save Library. Current editing focuses on writing; older drawing data is preserved in existing notebooks.
 
 
 ## Backups and recovery

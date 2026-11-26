@@ -2,7 +2,7 @@ American Dev Corp · ADC Notebook
 
 # ADC Notebook Privacy Policy
 
-Updated November 26, 2026. This policy covers ADC Notebook for Mac and iPhone.
+Updated November 26, 2026. This policy covers ADC Notebook for Mac, iPhone and iPad.
 
 
 ## Your notebooks stay under your control
@@ -17,7 +17,7 @@ You choose the files to import, export or share. Web clipping contacts the websi
 
 ## Device permissions
 
-Microphone access is used only when you choose to record an audio attachment. Image and handwriting recognition uses system frameworks on your device. File access, native sharing, printing and Apple diagnostics follow your device permissions and Apple settings. The iPhone Photos picker shares only the images you select with the app; ADC Notebook does not read your entire Photos library. The app does not automatically open other ADC apps or devices.
+Microphone access is used only when you choose to record an audio attachment. Image and handwriting recognition uses system frameworks on your device. File access, native sharing, printing and Apple diagnostics follow your device permissions and Apple settings. The iPhone and iPad Photos picker shares only the images you select with the app; ADC Notebook does not read your entire Photos library. The app does not automatically open other ADC apps or devices.
 
 
 ## Retention and security
