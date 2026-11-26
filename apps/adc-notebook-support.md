@@ -34,6 +34,6 @@ Settings & backups includes Light, Dark and System appearance. Protected section
 
 Use the company contact information at [AmericanDevCorp.com](https://americandevcorp.com). Include your device and operating system version, app version and steps to reproduce the issue. Avoid sending personal notes, recovery keys or passwords.
 
-[ADC Notebook privacy policy](/policies/adc-notebook-privacy.html)
+[ADC Notebook privacy policy](../policies/adc-notebook-privacy.md)
 
 [American Dev Corp](https://americandevcorp.com)
