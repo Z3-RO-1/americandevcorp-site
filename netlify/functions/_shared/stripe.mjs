@@ -4,14 +4,14 @@ function env(name) {
   return Netlify.env.get(name);
 }
 
-// The Market Directory's self-service Tap to Pay billing:
+// The Business Directory's self-service Tap to Pay billing:
 // - A single recurring monthly listing price, looked up/created idempotently by lookup_key.
 // - A single Terminal Location representing the admin's Tap to Pay device fleet, looked up/created by display_name.
 // Both are created automatically on first use so no manual Stripe Dashboard setup is required.
 const listingPriceLookupKey = "market-directory-listing-monthly";
 const listingPriceAmountCents = 499;
-const listingProductName = "The Market Directory - Business Listing (Monthly)";
-const terminalLocationDisplayName = "The Market Directory - Tap to Pay";
+const listingProductName = "The Business Directory - Business Listing (Monthly)";
+const terminalLocationDisplayName = "The Business Directory - Tap to Pay";
 
 let cachedClient = null;
 

@@ -20,7 +20,10 @@ function base64urlDecode(value) {
 }
 
 async function signature(payload) {
-  const secret = env("ADMIN_SESSION_SECRET") || env("ADMIN_PASSWORD") || "dev-secret";
+  const secret = env("ADMIN_SESSION_SECRET") || env("ADMIN_PASSWORD");
+  if (!secret) {
+    return null;
+  }
   const key = await crypto.subtle.importKey(
     "raw",
     encoder.encode(secret),
@@ -38,21 +41,28 @@ export async function createRoleToken(role = "admin", claims = {}) {
     ...claims,
     exp: Date.now() + 1000 * 60 * 60 * 12
   })));
-  return `${payload}.${await signature(payload)}`;
+  const signed = await signature(payload);
+  if (!signed) {
+    throw new Error("Session signing is not configured.");
+  }
+  return `${payload}.${signed}`;
 }
 
 export async function createToken() {
   return createRoleToken("admin");
 }
 
-export async function readToken(token) {
+async function readSignedToken(token, renewal = false) {
   if (!token || !token.includes(".")) return null;
-  const [payload, sig] = token.split(".");
-  if (sig !== await signature(payload)) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  const expectedSignature = await signature(payload);
+  if (!expectedSignature || sig !== expectedSignature) return null;
 
   try {
     const parsed = JSON.parse(base64urlDecode(payload).toString("utf8"));
-    return parsed.exp > Date.now() ? parsed : null;
+    return Number.isFinite(parsed.exp) && parsed.exp + (renewal ? 30 * 24 * 60 * 60 * 1000 : 0) > Date.now() ? parsed : null;
   } catch {
     return null;
   }
@@ -60,7 +70,7 @@ export async function readToken(token) {
 
 export async function verifyToken(token) {
   const parsed = await readToken(token);
-  return parsed?.role === "admin";
+  return parsed?.role === "admin" && !parsed.email && !parsed.directory_admin_epoch;
 }
 
 export function cookieToken(req) {
@@ -88,3 +98,7 @@ export function adminPasswordMatches(password) {
   const configured = env("ADMIN_PASSWORD");
   return configured && password === configured;
 }
+
+// Expired signatures are accepted ONLY by the account-revalidating renewal endpoint.
+export const readToken = token => readSignedToken(token);
+export const readRenewalToken = token => readSignedToken(token, true);
