@@ -1199,7 +1199,7 @@ async function credentialAttemptError(kind, email, options) {
 const directoryAdminSecurity = createDirectoryAdminSecurity({
   store: marketDirectoryStore, issueToken: createRoleToken, limit: credentialAttemptError,
   passwordMatches: adminPasswordMatches, setupKey: () => Netlify.env.get("MARKET_DIRECTORY_ADMIN_PASSKEY_SETUP"),
-  send: sendEmail, codeSecret: () => Netlify.env.get("ADMIN_SESSION_SECRET") || Netlify.env.get("ADMIN_PASSWORD")
+  send: sendEmail, codeSecret: () => Netlify.env.get("DIRECTORY_ADMIN_CODE_SECRET") || Netlify.env.get("ADMIN_SESSION_SECRET") || Netlify.env.get("ADMIN_PASSWORD")
 });
 
 async function readToken(value) {
@@ -3743,9 +3743,14 @@ async function handleDirectoryRequest(req, _context, benRecordID = "") {
   if (endpoint === "admin-security") {
     try {
       return await directoryAdminSecurity.action(payload, requestIdentity, _context?.ip);
-    } catch {
-      console.error("Directory administrator security operation unavailable.");
-      return json({ error: "Admin security is temporarily unavailable. Please try again." }, { status: 503 });
+    } catch (error) {
+      const reasons = new Map([
+        ["Admin code configuration unavailable.", "ADMIN_CODE_CONFIGURATION_UNAVAILABLE"],
+        ["Admin state requires conditional storage.", "ADMIN_STATE_METADATA_UNAVAILABLE"]
+      ]);
+      const code = reasons.get(error?.message) || "ADMIN_SECURITY_UNAVAILABLE";
+      console.error("Directory administrator security operation unavailable:", code);
+      return json({ error: "Admin security is temporarily unavailable. Please try again.", code }, { status: 503 });
     }
   }
   if (endpoint === "restricted-storefront-access") return restrictedStorefrontAccess(req, payload);

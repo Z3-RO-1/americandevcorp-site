@@ -27,7 +27,7 @@ function harness(options = {}) {
   const service = createDirectoryAdminSecurity({
     store: () => store, issueToken: (role, claims) => ({ role, ...claims }), limit: async () => null,
     passwordMatches: value => value === password, setupKey: () => setup, now: () => clock,
-    codeSecret: () => "synthetic-admin-code-secret-only-for-tests",
+    codeSecret: () => options.codeSecret ?? "synthetic-admin-code-secret-only-for-tests",
     generateCode: () => "123456", send: async message => { mail.push(message); return { sent: options.delivery !== false }; }
   });
   return {
@@ -195,4 +195,15 @@ test("admin email-passkey requires user verification and rejects replay after in
     assert.equal((await h.call("email-passkey-finish", { ...fields, ...device.assertion(challenge, invalid) }, null)).status, 401);
     assert.equal((await h.call("email-passkey-finish", { ...fields, ...device.assertion(challenge) }, null)).status, 401);
   }
+});
+
+
+test("admin code rejects undersized server secrets and accepts a dedicated random-strength secret", async () => {
+  const bad = harness({codeSecret: "short-fixture"});
+  await assert.rejects(() => bad.call("email-code-request", {email}, null), /Admin code configuration unavailable/);
+  assert.equal(bad.mail.length, 0);
+  const good = harness({codeSecret: randomBytes(32).toString("base64url")});
+  assert.equal((await good.call("email-code-request", {email}, null)).status, 200);
+  assert.equal(good.mail.length, 1);
+  assert.equal((await good.call("email-code-verify", {email, code: "123456"}, null)).status, 200);
 });
