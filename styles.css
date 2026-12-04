@@ -1151,3 +1151,7 @@ hr {
     grid-template-columns: 1fr;
   }
 }
+
+/* Private intake panels must stay hidden despite later layout display rules. */
+.admin-shell .hidden { display: none; }
+#applicationForm select { align-self: start; }

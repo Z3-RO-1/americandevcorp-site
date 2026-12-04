@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {createCredentialAttemptLimiter} from '../netlify/functions/_shared/credential-attempt-limiter.mjs';
+const hash=async value=>createHash('sha256').update(value).digest('hex');
+function fixture(){let version=0;const rows=new Map();let now=1000;const store={getWithMetadata:async k=>rows.get(k)||null,setJSON:async(k,data,options)=>{const before=rows.get(k);if(options.onlyIfNew&&before||options.onlyIfMatch&&before?.etag!==options.onlyIfMatch)return {modified:false};rows.set(k,{data,etag:String(++version)});return {modified:true};}};return {rows,advance:()=>{now+=900001;},consume:createCredentialAttemptLimiter({store:()=>store,hash,now:()=>now})};}
+test('parallel credential checks cannot exceed the account limit and store no credentials',async()=>{const f=fixture();const results=await Promise.all(Array.from({length:30},()=>f.consume('owner','OWNER@example.invalid',{limit:5})));assert.equal(results.filter(r=>r.allowed).length,5);assert.equal(f.rows.size,1);assert.ok(!JSON.stringify([...f.rows]).includes('OWNER@example.invalid'));assert.equal([...f.rows.values()][0].data.count,5);});
+test('limit expires without growing historical slots and accounts remain independent',async()=>{const f=fixture();for(let i=0;i<12;i++)assert.ok((await f.consume('admin','one@example.invalid')).allowed);assert.equal((await f.consume('admin','one@example.invalid')).allowed,false);assert.ok((await f.consume('admin','two@example.invalid')).allowed);f.advance();assert.ok((await f.consume('admin','one@example.invalid')).allowed);assert.equal(f.rows.size,2);});
+test('storage failure never silently disables attempt protection',async()=>{const consume=createCredentialAttemptLimiter({store:()=>({getWithMetadata:async()=>{throw Error('offline');}}),hash});await assert.rejects(()=>consume('admin','one@example.invalid'),/offline/);});

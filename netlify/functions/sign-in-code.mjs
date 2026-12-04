@@ -1,3 +1,4 @@
+import { secureHandler, sameOrigin, readBody, privateJSON, limit } from './_shared/intake-security.mjs';
 import { sendEmail } from "./_shared/email.mjs";
 import { json, readJSON } from "./_shared/json.mjs";
 import { signInCodeStore } from "./_shared/storage.mjs";
@@ -23,18 +24,20 @@ async function digest(value) {
   return Buffer.from(hash).toString("hex");
 }
 
-export default async (req) => {
+export default secureHandler(async (req, context) => {
   if (req.method !== "POST") {
-    return json({ error: "Method not allowed" }, { status: 405 });
+    return privateJSON({ error: "Method not allowed" }, { status: 405 });
   }
 
-  const body = await readJSON(req);
+  sameOrigin(req);
+  const body = await readBody(req, 2048);
+  await limit(req, context, 'site-sign-in-request', 'gilbert.aguirre.office@gmail.com', {limit:3});
   const email = normalizeEmail(body.email);
   if (!isValidEmail(email)) {
-    return json({ error: "Enter a valid email address." }, { status: 400 });
+    return privateJSON({ error: "Enter a valid email address." }, { status: 400 });
   }
   if (email !== allowedEmail) {
-    return json({ error: "This email is not authorized." }, { status: 403 });
+    return privateJSON({ error: "This email is not authorized." }, { status: 403 });
   }
 
   const code = makeCode();
@@ -65,18 +68,18 @@ export default async (req) => {
   } catch (error) {
     console.error("Sign-in email provider failed.", {
       email,
-      message: error?.message || String(error)
+      reason: "Delivery unavailable"
     });
     emailResult = { sent: false, reason: "Email provider failed" };
   }
 
   if (!emailResult.sent) {
     await signInCodeStore().delete(email);
-    return json({ error: "Email delivery is not configured on the server." }, { status: 503 });
+    return privateJSON({ error: "Email delivery is not configured on the server." }, { status: 503 });
   }
 
-  return json({ ok: true, message: "Code sent." });
-};
+  return privateJSON({ ok: true, message: "Code sent." });
+});
 
 export const config = {
   path: "/api/sign-in/code"

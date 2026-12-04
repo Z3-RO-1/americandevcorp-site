@@ -1,0 +1,16 @@
+{
+  "observedAt": "2026-11-30T00:05:35.464Z",
+  "publishedDeploy": "6b0cbd94df9ab23bc5f831d3",
+  "context": "production",
+  "state": "ready",
+  "matchingPreparedArtifact": true,
+  "otherFunctionArtifactsUnchanged": 17,
+  "staticFileDigestsUnchanged": 78,
+  "schedulesUnchanged": true,
+  "invalidPurposeProofRejected": 401,
+  "unauthorizedAnalyticsRejected": 401,
+  "oldPasswordOwnerReportedSuccess": true,
+  "realMailboxAndDevicePasskey": "PENDING",
+  "passkeyEnforcement": "ONLY_AFTER_SUCCESSFUL_OWNER_ENROLLMENT",
+  "credentialReset": false
+}

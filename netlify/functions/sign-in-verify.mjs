@@ -1,3 +1,4 @@
+import { secureHandler, sameOrigin, readBody, privateJSON, limit } from './_shared/intake-security.mjs';
 import { createToken } from "./_shared/auth.mjs";
 import { json, readJSON } from "./_shared/json.mjs";
 import { signInCodeStore } from "./_shared/storage.mjs";
@@ -32,7 +33,8 @@ async function digest(value) {
 }
 
 async function signature(payload) {
-  const secret = env("USER_SESSION_SECRET") || env("ADMIN_SESSION_SECRET") || env("ADMIN_PASSWORD") || "dev-secret";
+  const secret = env("USER_SESSION_SECRET") || env("ADMIN_SESSION_SECRET") || env("ADMIN_PASSWORD");
+  if (!secret) throw new Error("Session signing unavailable");
   const key = await crypto.subtle.importKey(
     "raw",
     encoder.encode(secret),
@@ -53,44 +55,48 @@ async function createUserToken(email) {
   return `${payload}.${await signature(payload)}`;
 }
 
-export default async (req) => {
+export default secureHandler(async (req, context) => {
   if (req.method !== "POST") {
-    return json({ error: "Method not allowed" }, { status: 405 });
+    return privateJSON({ error: "Method not allowed" }, { status: 405 });
   }
 
-  const body = await readJSON(req);
+  sameOrigin(req);
+  const body = await readBody(req, 2048);
+  await limit(req, context, 'site-sign-in-verify', 'gilbert.aguirre.office@gmail.com', {limit:5});
   const email = normalizeEmail(body.email);
   const code = cleanCode(body.code);
 
   if (!email || code.length !== 6) {
-    return json({ error: "Enter the 6-digit code." }, { status: 400 });
+    return privateJSON({ error: "Enter the 6-digit code." }, { status: 400 });
   }
   if (email !== allowedEmail) {
-    return json({ error: "This email is not authorized." }, { status: 403 });
+    return privateJSON({ error: "This email is not authorized." }, { status: 403 });
   }
 
   const store = signInCodeStore();
-  const record = await store.get(email, { type: "json" });
-  if (!record || new Date(record.expiresAt).getTime() < Date.now()) {
-    return json({ error: "That code expired. Request a new one." }, { status: 401 });
+  const entry = await store.getWithMetadata(email, { type: "json" });
+  const record = entry?.data;
+  if (!record || record.usedAt || !entry.etag || new Date(record.expiresAt).getTime() < Date.now()) {
+    return privateJSON({ error: "That code expired. Request a new one." }, { status: 401 });
   }
 
   if ((record.attempts || 0) >= 5) {
     await store.delete(email);
-    return json({ error: "Too many attempts. Request a new code." }, { status: 401 });
+    return privateJSON({ error: "Too many attempts. Request a new code." }, { status: 401 });
   }
 
   const codeHash = await digest(`${email}:${code}`);
   if (codeHash !== record.codeHash) {
     await store.setJSON(email, { ...record, attempts: (record.attempts || 0) + 1 });
-    return json({ error: "Invalid code." }, { status: 401 });
+    return privateJSON({ error: "Invalid code." }, { status: 401 });
   }
 
-  await store.delete(email);
+  const claimed = await store.setJSON(email, {...record, codeHash: "", usedAt: new Date().toISOString(), expiresAt: new Date(Date.now() - 1000).toISOString()}, {onlyIfMatch: entry.etag});
+  if (!claimed.modified) return privateJSON({error:"That code is no longer available."}, {status:401});
   const token = await createUserToken(email);
   const adminToken = await createToken();
 
-  return json(
+  return privateJSON(
     { ok: true, email, admin_token: adminToken },
     {
       headers: {
@@ -98,7 +104,7 @@ export default async (req) => {
       }
     }
   );
-};
+});
 
 export const config = {
   path: "/api/sign-in/verify"

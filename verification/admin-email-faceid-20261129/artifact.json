@@ -1,0 +1,14 @@
+{
+  "status": "PREPARED_NOT_DEPLOYED",
+  "path": "/Users/gillythekid/ADC Projects/GitHub/americandevcorp-site/verification/admin-email-faceid-20261129/market-directory-admin-email-passkey.zip",
+  "sha256": "fb9516b881c69c8c1547e9f5295e0393a0803468ce429a9bd27657310c5e8071",
+  "changedEntries": [
+    "netlify/functions/market-directory.mjs"
+  ],
+  "addedEntries": [
+    "netlify/functions/_shared/directory-admin-security.mjs",
+    "netlify/functions/_shared/json.mjs"
+  ],
+  "otherZipEntriesUnchanged": true,
+  "realOwnerSignIn": "PENDING"
+}

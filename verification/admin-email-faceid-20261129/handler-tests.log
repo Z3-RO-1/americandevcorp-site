@@ -1,0 +1,25 @@
+✔ consumer data and writes reject anonymous requests before storage access (6.208167ms)
+✔ consumer token cannot impersonate a different email (3.889667ms)
+✔ admin operational feed rejects anonymous requests (0.189583ms)
+✔ city hero uploads require an administrator (1.341416ms)
+✔ admin workflows reject guest and consumer access (2.284958ms)
+✔ admin workflows reject invalid input before email or storage (2.63125ms)
+✔ App Review admin credentials receive read-only admin access (1.79875ms)
+✔ App Review owner code creates a review-only owner session (3.376125ms)
+✔ session signing fails closed when no secret is configured (0.219875ms)
+✔ new password credentials are salted PBKDF2 hashes (100.412042ms)
+✔ password policy rejects weak account credentials (0.338208ms)
+✔ legacy password hashes remain verifiable for login migration (1.230625ms)
+✔ App Review credentials cannot bypass exhausted attempt limits (10.010709ms)
+✔ growth totals and Apple imports reject anonymous, consumer, owner and review access (1.77775ms)
+✔ account activity cannot forge a role or report an anonymous install (0.633958ms)
+✔ Admin login distinguishes unavailable runtime credentials from a rejected password (1.381875ms)
+✔ Admin email code handler sends only to the configured admin and issues no dashboard token (3.413542ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 515.972917

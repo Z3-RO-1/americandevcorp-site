@@ -1,0 +1,15 @@
+{
+  "observedAt": "2026-11-30T00:07:58.278Z",
+  "checks": [
+    {
+      "url": "https://americandevcorp.com/.well-known/apple-app-site-association",
+      "status": 200,
+      "webcredentialsAppPresent": true
+    },
+    {
+      "url": "https://app-site-association.cdn-apple.com/a/v1/americandevcorp.com",
+      "status": 200,
+      "webcredentialsAppPresent": true
+    }
+  ]
+}

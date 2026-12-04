@@ -1,47 +1,106 @@
-import { adminApplicationEmail, sendEmail } from "./_shared/email.mjs";
-import { json, readJSON, required } from "./_shared/json.mjs";
-import { accessCodeStore, applicationStore, makeId } from "./_shared/storage.mjs";
-
-export default async (req) => {
-  if (req.method !== "POST") {
-    return json({ error: "Method not allowed" }, { status: 405 });
-  }
-
-  const body = await readJSON(req);
-  const code = String(body.code || "").trim();
-  const requestId = String(body.requestId || "").trim();
-  const fields = body.fields || {};
-  const email = String(fields.Email || fields["Client Email"] || "").trim().toLowerCase();
-
-  if (!required(code) || !required(requestId) || !required(email) || !required(fields["Full Application Name"])) {
-    return json({ error: "Missing required application intake fields" }, { status: 422 });
-  }
-
-  const access = await accessCodeStore().get(code, { type: "json" });
-  if (!access || access.requestId !== requestId || access.status !== "available" || String(access.email).toLowerCase() !== email) {
-    return json({ error: "Wrong email or access code." }, { status: 401 });
-  }
-
-  const now = new Date().toISOString();
-  const record = {
-    id: makeId("app"),
-    type: "application",
-    status: "new",
-    requestId,
-    accessCode: code,
-    createdAt: now,
-    appName: fields["Full Application Name"],
-    requesterEmail: email,
-    fields
-  };
-
-  await applicationStore().setJSON(record.id, record);
-  await accessCodeStore().setJSON(code, { ...access, status: "used", usedAt: now, applicationId: record.id });
-  await sendEmail(adminApplicationEmail(record));
-
-  return json({ ok: true, id: record.id });
-};
-
-export const config = {
-  path: "/api/intake/application"
-};
+import { deliverIntakeNotice } from "./_shared/intake-notifications.mjs";
+import {
+  secureHandler,
+  requireMethod,
+  sameOrigin,
+  readBody,
+  fieldsError,
+  applicationFields,
+  safeFields,
+  readScopedToken,
+  keyedHash,
+  limit,
+  updateRequest,
+  privateJSON,
+  IntakeError,
+  newID,
+} from "./_shared/intake-security.mjs";
+export default secureHandler(async (req, context) => {
+  requireMethod(req, "POST");
+  sameOrigin(req);
+  const body = await readBody(req);
+  if (
+    Object.keys(body).some(
+      (k) => !["requestId", "intakeToken", "fields"].includes(k),
+    )
+  )
+    throw new IntakeError(
+      422,
+      "Reload the updated intake form before submitting.",
+    );
+  const error = fieldsError(body.fields, applicationFields);
+  if (error) throw new IntakeError(422, error);
+  const session = readScopedToken(body.intakeToken, "intake-submit");
+  if (!session || session.requestId !== body.requestId)
+    throw new IntakeError(
+      401,
+      "Open a new approval email to continue this intake.",
+    );
+  const fields = safeFields(body.fields, applicationFields);
+  if (
+    fields.Email !== session.email ||
+    !fields["Full Application Name"] ||
+    !fields.Description ||
+    !fields["Version Number"]
+  )
+    throw new IntakeError(
+      422,
+      "Enter the matching contact email, app name, version and description.",
+    );
+  if (
+    fields["Sign In Required"] === "Yes" &&
+    ![
+      "Entered directly in App Store Connect",
+      "Demo mode; instructions provided",
+      "Secure handoff arranged separately",
+    ].includes(fields["Review Access Method"])
+  )
+    throw new IntakeError(
+      422,
+      "Choose how App Review will access your demo. Do not include credentials.",
+    );
+  await limit(req, context, "intake-submit", session.email, { limit: 15 });
+  const digest = keyedHash(JSON.stringify(fields));
+  const id = newID("app");
+  const record = await updateRequest(session.requestId, (row) => {
+    if (
+      row.requesterEmail !== session.email ||
+      row.intakeSession?.id !== session.sessionID ||
+      row.intakeSession.expiresAt <= Date.now() ||
+      !["approved", "submitted"].includes(row.status)
+    )
+      throw new IntakeError(401, "This approval is no longer available.");
+    if (row.application) {
+      if (row.application.payloadDigest === digest) return null;
+      throw new IntakeError(
+        409,
+        "This application is already saved. Contact ADC to request a change.",
+      );
+    }
+    return {
+      ...row,
+      status: "submitted",
+      application: {
+        id,
+        createdAt: new Date().toISOString(),
+        fields,
+        payloadDigest: digest,
+      },
+      notifications: {
+        ...row.notifications,
+        application: { status: "pending" },
+      },
+    };
+  });
+  const notificationStatus = await deliverIntakeNotice(
+    record.id,
+    "application",
+  );
+  return privateJSON({
+    ok: true,
+    id: record.application.id,
+    saved: true,
+    notificationStatus,
+  });
+});
+export const config = { path: "/api/intake/application" };

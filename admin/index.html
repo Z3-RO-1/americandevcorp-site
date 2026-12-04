@@ -27,13 +27,17 @@
       <section class="card admin-login" id="loginPanel">
         <p class="eyebrow">Private Admin</p>
         <h1>Sign in</h1>
-        <p>Access intake request forms, approve or deny requests, and review authorized application submissions.</p>
+        <p>Access intake request forms, approve or deny requests, and review authorized application submissions. Enter your Admin email and sign in with the one-time code sent to that address. No password is needed. Each verified session lasts one hour.</p>
         <form class="intake-form" id="loginForm">
-          <label>Admin Password
-            <input name="password" type="password" autocomplete="current-password" required>
+          <label>Admin Email
+            <input name="email" type="email" autocomplete="username" required>
           </label>
+          <div id="adminCodeLabel" class="hidden"><label>Email verification code
+            <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" disabled>
+          </label></div>
           <p class="form-status" id="loginStatus"></p>
-          <button class="button" type="submit">Sign In</button>
+          <button class="button" type="submit">Send sign-in code</button>
+          <button class="footer-sign-in hidden" id="restartLogin" type="button">Start sign-in again</button>
         </form>
       </section>
 
@@ -54,7 +58,7 @@
 
         <section class="admin-inbox" id="requestsInbox">
           <h2>Service Request Inbox</h2>
-          <p class="form-note">Approve requests to generate a 6-digit access code and email acceptance literature. Deny requests to send soft rejection language.</p>
+          <p class="form-note">Approve a request to send a 24-hour approval code. Sending a new code revokes earlier access for that request. Denying it revokes any open intake session. No review credentials are collected.</p>
           <div class="admin-list" id="requestsList"></div>
         </section>
 
@@ -74,216 +78,6 @@
     </div>
   </main>
 
-  <script>
-    async function api(url, options = {}) {
-      const response = await fetch(url, {
-        credentials: "include",
-        headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-        ...options
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Request failed.");
-      return data;
-    }
-
-    function escapeHTML(value) {
-      return String(value || "").replace(/[&<>"']/g, (char) => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;"
-      }[char]));
-    }
-
-    function fieldsHTML(fields = {}) {
-      return Object.entries(fields)
-        .map(([key, value]) => `<dt>${escapeHTML(key)}</dt><dd>${escapeHTML(value)}</dd>`)
-        .join("");
-    }
-
-    function requestCard(item) {
-      const status = item.status || "new";
-      const approved = status === "approved";
-      const denied = status === "denied";
-      return `
-        <article class="admin-card">
-          <div class="admin-card-top">
-            <div>
-              <h3>${escapeHTML(item.appName || item.fields?.["App Name or Working Title"] || "Untitled app")}</h3>
-              <p>${escapeHTML(item.requesterEmail || item.fields?.Email || "")}</p>
-            </div>
-            <span class="status-pill">${escapeHTML(status)}</span>
-          </div>
-          ${item.accessCode ? `<p class="code-pill">Access code: ${escapeHTML(item.accessCode)}</p>` : ""}
-          <details>
-            <summary>View request details</summary>
-            <dl class="admin-fields">${fieldsHTML(item.fields)}</dl>
-          </details>
-          <div class="admin-actions">
-            <button class="button" data-decision="approved" data-id="${escapeHTML(item.id)}" ${approved ? "disabled" : ""}>Approve + Send Code</button>
-            <button class="button button-secondary" data-decision="denied" data-id="${escapeHTML(item.id)}" ${denied ? "disabled" : ""}>Deny + Send Reply</button>
-          </div>
-        </article>
-      `;
-    }
-
-    function applicationCard(item) {
-      return `
-        <article class="admin-card">
-          <div class="admin-card-top">
-            <div>
-              <h3>${escapeHTML(item.appName || item.fields?.["Full Application Name"] || "Untitled app")}</h3>
-              <p>${escapeHTML(item.requesterEmail || item.fields?.Email || "")}</p>
-            </div>
-            <span class="status-pill">${escapeHTML(item.status || "new")}</span>
-          </div>
-          <p class="form-note">Request ID: ${escapeHTML(item.requestId || "")}</p>
-          <details open>
-            <summary>View application details</summary>
-            <dl class="admin-fields">${fieldsHTML(item.fields)}</dl>
-          </details>
-        </article>
-      `;
-    }
-
-    function analyticsMetric(label, value) {
-      return `
-        <article class="admin-card analytics-metric">
-          <p class="eyebrow">${escapeHTML(label)}</p>
-          <h3>${escapeHTML(value)}</h3>
-        </article>
-      `;
-    }
-
-    function analyticsRows(title, rows, formatter) {
-      const body = rows.length
-        ? rows.map(formatter).join("")
-        : "<p class=\"form-note\">No data yet.</p>";
-      return `
-        <article class="admin-card">
-          <h3>${escapeHTML(title)}</h3>
-          <div class="analytics-table">${body}</div>
-        </article>
-      `;
-    }
-
-    async function loadRequests() {
-      const list = document.getElementById("requestsList");
-      list.innerHTML = "<p>Loading requests...</p>";
-      const data = await api("/api/admin/submissions?type=requests");
-      list.innerHTML = data.items.length ? data.items.map(requestCard).join("") : "<p>No service requests yet.</p>";
-    }
-
-    async function loadApplications() {
-      const list = document.getElementById("applicationsList");
-      list.innerHTML = "<p>Loading applications...</p>";
-      const data = await api("/api/admin/submissions?type=applications");
-      list.innerHTML = data.items.length ? data.items.map(applicationCard).join("") : "<p>No application submissions yet.</p>";
-    }
-
-    async function loadAnalytics() {
-      const summary = document.getElementById("analyticsSummary");
-      const list = document.getElementById("analyticsList");
-      summary.innerHTML = analyticsMetric("Page views, 30 days", "Loading...");
-      list.innerHTML = "";
-      const data = await api("/api/admin/analytics?days=30");
-      summary.innerHTML = [
-        analyticsMetric("Page views, 30 days", data.totals?.pageviews || 0),
-        analyticsMetric("Approx. daily visitors", data.totals?.visitors || 0),
-        analyticsMetric("Tracked public pages", data.pages?.length || 0)
-      ].join("");
-      list.innerHTML = [
-        analyticsRows("Top pages", data.pages || [], (page) => `
-          <div class="analytics-row">
-            <span>${escapeHTML(page.title || page.path)}</span>
-            <span>${escapeHTML(page.path)}</span>
-            <strong>${escapeHTML(page.pageviews)} views</strong>
-          </div>
-        `),
-        analyticsRows("Recent days", (data.daily || []).slice().reverse().slice(0, 14), (day) => `
-          <div class="analytics-row">
-            <span>${escapeHTML(day.day)}</span>
-            <span>${escapeHTML(day.visitors)} visitors</span>
-            <strong>${escapeHTML(day.pageviews)} views</strong>
-          </div>
-        `),
-        analyticsRows("Referrers", data.referrers || [], (item) => `
-          <div class="analytics-row">
-            <span>${escapeHTML(item.name)}</span>
-            <span></span>
-            <strong>${escapeHTML(item.count)}</strong>
-          </div>
-        `),
-        analyticsRows("Browsers", data.browsers || [], (item) => `
-          <div class="analytics-row">
-            <span>${escapeHTML(item.name)}</span>
-            <span></span>
-            <strong>${escapeHTML(item.count)}</strong>
-          </div>
-        `)
-      ].join("");
-    }
-
-    async function showAdmin() {
-      document.getElementById("loginPanel").classList.add("hidden");
-      document.getElementById("adminPanel").classList.remove("hidden");
-      await loadRequests();
-    }
-
-    document.getElementById("loginForm").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const status = document.getElementById("loginStatus");
-      status.textContent = "Signing in...";
-      try {
-        await api("/api/admin/login", {
-          method: "POST",
-          body: JSON.stringify({ password: event.currentTarget.elements.password.value })
-        });
-        status.textContent = "";
-        await showAdmin();
-      } catch (error) {
-        status.textContent = error.message;
-      }
-    });
-
-    document.getElementById("logoutButton").addEventListener("click", async () => {
-      await api("/api/admin/logout", { method: "POST" });
-      window.location.reload();
-    });
-
-    document.querySelector(".admin-tabs").addEventListener("click", async (event) => {
-      const tab = event.target.dataset.tab;
-      if (!tab) return;
-      document.getElementById("requestsInbox").classList.toggle("hidden", tab !== "requests");
-      document.getElementById("applicationsInbox").classList.toggle("hidden", tab !== "applications");
-      document.getElementById("analyticsInbox").classList.toggle("hidden", tab !== "analytics");
-      if (tab === "requests") await loadRequests();
-      if (tab === "applications") await loadApplications();
-      if (tab === "analytics") await loadAnalytics();
-    });
-
-    document.getElementById("requestsList").addEventListener("click", async (event) => {
-      const button = event.target.closest("[data-decision]");
-      if (!button) return;
-      button.disabled = true;
-      button.textContent = "Sending...";
-      try {
-        const result = await api("/api/admin/decision", {
-          method: "POST",
-          body: JSON.stringify({ id: button.dataset.id, decision: button.dataset.decision })
-        });
-        await loadRequests();
-        if (result.code) alert(`Approved. Access code: ${result.code}`);
-      } catch (error) {
-        alert(error.message);
-        await loadRequests();
-      }
-    });
-
-    api("/api/admin/submissions?type=requests")
-      .then(showAdmin)
-      .catch(() => {});
-  </script>
+  <script src="/admin/intake-admin.js" defer></script>
 </body>
 </html>

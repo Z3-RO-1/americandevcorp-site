@@ -1,10 +1,52 @@
 [build]
-  publish = "."
+  publish = "dist"
   command = "npm run build"
 
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/apps/the-market-directory.html"
+  to = "/apps/the-business-directory.html"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/the-business-directory"
+  to = "/apps/the-business-directory.html"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/policies/the-market-directory-privacy.html"
+  to = "/policies/the-business-directory-privacy.html"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/market-directory"
+  to = "/business-directory"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/market-directory/index.html"
+  to = "/business-directory"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/business-directory/index.html"
+  to = "/business-directory"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/market-directory/*"
+  to = "/business-directory/:splat"
+  status = 301
+  force = true
 
 [[headers]]
   for = "/admin/*"

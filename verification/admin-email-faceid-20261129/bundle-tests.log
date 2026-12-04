@@ -1,0 +1,14 @@
+✔ real WebAuthn verification enables enforcement only after passkey proof (42.909584ms)
+✔ all-device revocation and expiry also invalidate outstanding passkey challenges (0.868333ms)
+✔ admin email code + real verified passkey enrolls, signs in, and blocks password/passkey-only bypass (3.316375ms)
+✔ admin codes reject other identities, wrong codes, reuse, expiry, supersession, and delivery failure (1.008167ms)
+✔ admin proof is bound to challenge and epoch; failed registration never creates an admin token (1.460875ms)
+✔ admin email-passkey requires user verification and rejects replay after invalid proofs (3.374125ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 355.050166

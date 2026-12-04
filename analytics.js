@@ -3,7 +3,7 @@
   window.__adcAnalyticsLoaded = true;
 
   function track() {
-    if (location.pathname.startsWith("/admin")) return;
+    if (location.pathname.startsWith("/admin") || location.pathname.startsWith("/authority")) return;
 
     var payload = JSON.stringify({
       path: location.pathname,

@@ -1,6 +1,7 @@
 (() => {
-  const storageKey = "adc_app_store_worksheets_v2";
-  const legacyStorageKey = "adc_app_store_worksheets_v1";
+  const storageKey = "adc_app_store_worksheets_v3";
+  const privacy = window.ADCWorksheetPrivacy;
+  const legacyStorageKeys = ["adc_app_store_worksheets_v2", "adc_app_store_worksheets_v1"];
   const profileStorageKey = "adc_app_store_submission_profile_v1";
   const sharedFieldNames = new Set([
     "App owner name",
@@ -39,21 +40,20 @@
   function readRecords() {
     try {
       const records = JSON.parse(localStorage.getItem(storageKey) || "null");
-      if (Array.isArray(records)) return records;
+      if (Array.isArray(records)) return privacy.clean(records);
     } catch {}
-
-    try {
-      const legacy = JSON.parse(localStorage.getItem(legacyStorageKey) || "[]");
-      const migrated = Array.isArray(legacy) ? legacy.map(ensureRecordShape) : [];
-      writeRecords(migrated);
-      return migrated;
-    } catch {
-      return [];
+    for (const legacyKey of legacyStorageKeys) {
+      try {
+        const legacy = JSON.parse(localStorage.getItem(legacyKey) || "null");
+        if (Array.isArray(legacy)) return privacy.clean(legacy).map(ensureRecordShape);
+      } catch {}
     }
+    return [];
   }
 
   function writeRecords(records) {
-    localStorage.setItem(storageKey, JSON.stringify(records));
+    // New sanitized namespace; existing v1/v2 copies are left untouched for approved cleanup.
+    localStorage.setItem(storageKey, JSON.stringify(privacy.clean(records)));
   }
 
   function readProfile() {
@@ -160,9 +160,9 @@
     const sections = [...form.querySelectorAll("fieldset")].map((fieldset) => {
       const title = fieldset.dataset.section || fieldset.querySelector("legend")?.textContent?.trim() || "Section";
       const fields = [...fieldset.querySelectorAll("input, select, textarea")]
-        .filter((input) => input.name)
+        .filter((input) => input.name && !privacy.sensitiveName(input.name))
         .map((input) => {
-          const value = String(input.value || "").trim();
+          const value = String(privacy.clean(String(input.value || "").trim()) || "");
           const previous = existingFields.get(input.name);
           return {
             label: input.closest("label")?.childNodes[0]?.textContent?.trim() || input.name,
@@ -222,8 +222,7 @@
       issues.push({ name: "App Store Connect access role", message: "Submission usually requires Account Holder, Admin, or App Manager access." });
     }
 
-    requireIf(value("Sign-in required for reviewer") === "Yes", "Review username", "Reviewer username is needed when sign-in is required.");
-    requireIf(value("Sign-in required for reviewer") === "Yes", "Review password", "Reviewer password is needed when sign-in is required.");
+    requireIf(value("Sign-in required for reviewer") === "Yes", "Review access method", "Choose how demo access will be provided directly to App Review.");
     requireIf(value("App collects user data") === "Yes", "Data types collected", "List data types collected before completing App Privacy.");
     requireIf(value("App collects user data") === "Yes", "Data use purpose", "List data use purposes before completing App Privacy.");
     requireIf(value("Uses third-party SDKs") === "Yes", "Data types collected", "Third-party SDK data practices need privacy review.");
@@ -605,6 +604,7 @@
   }
 
   function downloadJSON(filename, data) {
+    data = privacy.clean(data);
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

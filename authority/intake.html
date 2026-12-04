@@ -27,6 +27,7 @@
   </header>
 
   <main class="section">
+    <p class="wrap form-note">This worksheet stores metadata in this browser. Passwords are excluded from new views, saves and exports. Older browser storage and downloaded copies are not automatically erased; review them separately before approved cleanup.</p>
     <div class="wrap authority-shell">
       <div class="admin-header">
         <div>
@@ -326,13 +327,20 @@
             </select>
           </label>
           <label>
-            Review username
-            <input name="Review username" autocomplete="off">
+            Review access method
+            <select name="Review access method">
+              <option value="">Choose an access method</option>
+              <option>Entered directly in App Store Connect</option>
+              <option>Demo mode; instructions provided</option>
+              <option>Secure handoff arranged separately</option>
+              <option>No sign-in required</option>
+            </select>
           </label>
           <label>
-            Review password
-            <input name="Review password" autocomplete="off">
+            Review access ready
+            <select name="Review access ready"><option>Not yet</option><option>Ready</option><option>Need ADC guidance</option></select>
           </label>
+          <p class="form-note form-wide">Enter dedicated demo credentials directly in App Store Connect. Keep them out of this worksheet, notes and email. Use a named, limited-access invitation for ADC rather than sharing an Apple Account password. If a secret handoff is needed, arrange it separately through an authenticated secret-sharing service.</p>
           <div class="form-subsection form-wide">App Review Contact</div>
           <label>
             First name
@@ -526,7 +534,8 @@
     </div>
   </main>
 
+  <script src="/authority/worksheet-privacy.js"></script>
   <script src="local-authority.js"></script>
-  <script src="/analytics.js" defer></script>
+
 </body>
 </html>

@@ -55,10 +55,10 @@
         <article class="card intake-card" id="service-request">
           <h2>Service Request Form</h2>
           <p>
-            Submit the service request for review. The request is saved to the private American Dev Corp backend
-            account and routed to <a href="mailto:gilbert.aguirre.office@gmail.com">gilbert.aguirre.office@gmail.com</a>.
+            Submit the service request for review. The request is saved in the private ADC intake workspace. A reference-only notification is sent to <a href="mailto:gilbert.aguirre.office@gmail.com">gilbert.aguirre.office@gmail.com</a>.
           </p>
 
+          <p class="form-note">Share project information only. Never include passwords, verification codes or secret-sharing links. Read our <a href="/policies/privacy.html#ios-intake">intake privacy information</a>.</p>
           <form class="intake-form" id="requestForm">
             <fieldset>
               <legend>Requester Details</legend>
@@ -194,7 +194,7 @@
           <h2>Already approved?</h2>
           <p>
             If American Dev Corp approved your service request, enter the email address from your request and the
-            6-digit access code you received. Matching requests will open the detailed application intake form with
+            6-digit approval code you received. Codes expire after 24 hours and open a 45-minute intake session with
             your original details pre-filled.
           </p>
 
@@ -204,7 +204,10 @@
               <label>Email used on request
                 <input name="email" type="email" required>
               </label>
-              <label>6-digit access code
+              <label>Request reference
+                <input name="requestId" type="text" autocomplete="off" required placeholder="From your approval email">
+              </label>
+              <label>6-digit approval code
                 <input name="code" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required>
               </label>
             </fieldset>
@@ -217,13 +220,11 @@
           <p class="kicker">Authorized Intake</p>
           <h2>Application Submission Details</h2>
           <p>
-            Complete this form after approval. It is stored in a separate backend inbox for actual application
-            submissions and routed to American Dev Corp for review.
+            Complete this form after approval. Your metadata is saved in the private ADC intake workspace.
+            Email notifications include only an intake reference, never your form answers.
           </p>
 
           <form class="intake-form" id="applicationForm">
-            <input name="requestId" type="hidden">
-            <input name="code" type="hidden">
 
             <fieldset>
               <legend>Pre-filled Request Details</legend>
@@ -298,12 +299,19 @@
                   <option>Yes</option>
                 </select>
               </label>
-              <label>Review Username
-                <input name="Review Username" type="text">
+              <label>How will App Review access the app?
+                <select name="Review Access Method">
+                  <option value="">Choose an access method</option>
+                  <option>Entered directly in App Store Connect</option>
+                  <option>Demo mode; instructions provided</option>
+                  <option>Secure handoff arranged separately</option>
+                  <option>No sign-in required</option>
+                </select>
               </label>
-              <label>Review Password
-                <input name="Review Password" type="text">
+              <label>Is review access ready?
+                <select name="Review Access Ready"><option>Not yet</option><option>Ready</option><option>Need ADC guidance</option></select>
               </label>
+              <p class="form-note">Use a dedicated demo account with sample data. Enter its credentials directly in App Store Connect and keep it working throughout review. Do not put usernames, passwords, Apple Account details, verification codes, private keys or secret-sharing links in this form. If ADC needs access, arrange an authenticated secure handoff separately.</p>
               <label>Review Instructions
                 <textarea name="Review Instructions" rows="4"></textarea>
               </label>
@@ -326,6 +334,7 @@
               </label>
             </fieldset>
 
+            <p class="form-note" id="intakeSessionStatus"></p>
             <p class="form-status" id="applicationStatus"></p>
             <button class="button" type="submit">Submit Application Intake</button>
           </form>
@@ -353,107 +362,7 @@
     </div>
   </footer>
 
-  <script>
-    function formToObject(form) {
-      const data = new FormData(form);
-      const output = {};
-
-      for (const [key, value] of data.entries()) {
-        const normalized = String(value).trim();
-        if (normalized) {
-          output[key] = normalized;
-        }
-      }
-
-      return output;
-    }
-
-    async function postJSON(url, payload) {
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(data.error || "Request failed.");
-      }
-      return data;
-    }
-
-    function showSuccess(title, message) {
-      document.querySelector("#successWall h1").textContent = title;
-      document.querySelector("#successWall .lead").textContent = message;
-      document.getElementById("successWall").classList.remove("hidden");
-      document.body.classList.add("has-success-wall");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-
-    document.getElementById("requestForm").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const status = document.getElementById("requestStatus");
-      status.textContent = "Submitting request...";
-
-      try {
-        await postJSON("/api/intake/request", formToObject(event.currentTarget));
-        showSuccess(
-          "Message successfully sent.",
-          "Thank you for requesting iOS App Submission Service support. Someone from the American Dev Corp team will reach back to you as soon as possible."
-        );
-      } catch (error) {
-        status.textContent = error.message;
-      }
-    });
-
-    document.getElementById("codeForm").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const status = document.getElementById("codeStatus");
-      status.textContent = "Checking access code...";
-
-      try {
-        const result = await postJSON("/api/intake/code", formToObject(form));
-        const application = document.getElementById("applicationIntake");
-        const applicationForm = document.getElementById("applicationForm");
-
-        applicationForm.elements.requestId.value = result.requestId;
-        applicationForm.elements.code.value = result.code;
-
-        for (const [key, value] of Object.entries(result.prefill || {})) {
-          if (applicationForm.elements[key]) {
-            applicationForm.elements[key].value = value;
-          }
-        }
-
-        application.classList.remove("hidden");
-        status.textContent = "Access approved. Complete the application intake below.";
-        application.scrollIntoView({ behavior: "smooth", block: "start" });
-      } catch (error) {
-        status.textContent = error.message;
-      }
-    });
-
-    document.getElementById("applicationForm").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const status = document.getElementById("applicationStatus");
-      status.textContent = "Submitting application intake...";
-
-      try {
-        await postJSON("/api/intake/application", {
-          requestId: form.elements.requestId.value,
-          code: form.elements.code.value,
-          fields: formToObject(form)
-        });
-        showSuccess(
-          "Application intake submitted.",
-          "Thank you. Your detailed application intake was received by American Dev Corp and will be reviewed in the application submissions inbox."
-        );
-      } catch (error) {
-        status.textContent = error.message;
-      }
-    });
-  </script>
+  <script src="/services/ios-app-submission.js" defer></script>
   <script src="/analytics.js" defer></script>
 </body>
 </html>

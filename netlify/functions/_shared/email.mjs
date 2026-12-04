@@ -4,7 +4,7 @@ function env(name) {
   return Netlify.env.get(name);
 }
 
-export async function sendEmail({ to, cc, bcc, subject, text, attachments }) {
+export async function sendEmail({ to, cc, bcc, subject, text, attachments, replyTo, idempotencyKey, headers }) {
   const resendKey = env("RESEND_API_KEY");
   const from = env("FROM_EMAIL") || "American Dev Corp <noreply@americandevcorp.com>";
 
@@ -17,7 +17,8 @@ export async function sendEmail({ to, cc, bcc, subject, text, attachments }) {
     method: "POST",
     headers: {
       "Authorization": `Bearer ${resendKey}`,
-      "Content-Type": "application/json"
+      "Content-Type": "application/json",
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {})
     },
     body: JSON.stringify({
       from,
@@ -26,47 +27,27 @@ export async function sendEmail({ to, cc, bcc, subject, text, attachments }) {
       ...(bcc ? { bcc: Array.isArray(bcc) ? bcc : [bcc] } : {}),
       subject,
       text,
+      ...(replyTo ? { reply_to: replyTo } : {}),
+      ...(headers ? { headers } : {}),
       ...(attachments ? { attachments } : {})
     })
   });
 
   if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(`Email provider failed: ${response.status} ${detail}`);
+    await response.body?.cancel();
+    throw new Error(`Email delivery failed (${response.status}).`);
   }
 
-  return { sent: true };
+  const result = await response.json();
+  return { sent: true, id: result.id || "" };
 }
 
+// Notifications intentionally exclude user-supplied fields and review credentials.
 export function adminRequestEmail(record) {
-  return {
-    to: adminEmail,
-    subject: `New iOS submission service request: ${record.appName || "Untitled app"}`,
-    text: [
-      "A new iOS App Submission Service request was submitted.",
-      "",
-      `Request ID: ${record.id}`,
-      `Submitted: ${record.createdAt}`,
-      "",
-      ...Object.entries(record.fields || {}).map(([key, value]) => `${key}: ${value}`)
-    ].join("\n")
-  };
+  return {to:adminEmail,subject:"New iOS submission service request",text:["A service request was saved.",`Intake reference: ${record.id}`,"View it after signing in at https://americandevcorp.com/admin/"].join("\n")};
 }
-
 export function adminApplicationEmail(record) {
-  return {
-    to: adminEmail,
-    subject: `New authorized app intake: ${record.appName || "Untitled app"}`,
-    text: [
-      "A new authorized App Store application intake was submitted.",
-      "",
-      `Application ID: ${record.id}`,
-      `Request ID: ${record.requestId}`,
-      `Submitted: ${record.createdAt}`,
-      "",
-      ...Object.entries(record.fields || {}).map(([key, value]) => `${key}: ${value}`)
-    ].join("\n")
-  };
+  return {to:adminEmail,subject:"New application intake received",text:["A detailed application intake was saved.",`Intake reference: ${record.requestId || record.id}`,"View it after signing in at https://americandevcorp.com/admin/"].join("\n")};
 }
 
 export function adminMarketDirectoryEmail(record) {
@@ -74,9 +55,9 @@ export function adminMarketDirectoryEmail(record) {
 
   return {
     to: adminEmail,
-    subject: `The Market Directory ${readableType}: ${record.title || record.id}`,
+    subject: `The Business Directory ${readableType}: ${record.title || record.id}`,
     text: [
-      "A new The Market Directory event was submitted.",
+      "A new The Business Directory event was submitted.",
       "",
       `Record ID: ${record.id}`,
       `Type: ${record.endpoint}`,
@@ -99,26 +80,36 @@ export function marketDirectoryStorefrontEnrollmentEmail(record) {
       "We Build: ADC researches and builds your storefront draft for review.",
       "Preview: We send you a complete draft so you can suggest changes.",
       "Approve: Your approval is all we need for the final version.",
-      "Publish: Your storefront goes live on The Market Directory."
+      "Publish: Your storefront goes live on The Business Directory."
     ];
   const businessLines = [
     `Business: ${businessName}`,
     `Category: ${payload.category_name || "Not provided"}`,
+    `Subcategory: ${payload.subcategory_name || "Not provided"}`,
     `Location: ${[payload.city, payload.state].filter(Boolean).join(", ") || "Not provided"}`,
     `Phone: ${payload.phone || "Not provided"}`,
     `Website: ${payload.website || "Not provided"}`,
     `Hours: ${payload.hours || "Not provided"}`
   ];
+  const signedContract = String(payload.signed_contract_pdf_base64 || "").trim();
 
   return {
     to: payload.to_email || payload.owner_email,
     cc: payload.cc_email || undefined,
     bcc: payload.bcc_email || payload.admin_copy_email || undefined,
-    subject: payload.subject || "Your Market Directory enrollment is started",
+    subject: payload.subject || "Your Business Directory owner account is ready",
+    attachments: signedContract ? [{
+      filename: payload.signed_contract_filename || "signed-business-directory-enrollment-agreement.pdf",
+      content: signedContract
+    }] : undefined,
     text: payload.message || [
       `Hi ${ownerName},`,
       "",
-      `Thank you for enrolling ${businessName} in The Market Directory.`,
+      `Thank you for enrolling ${businessName} in The Business Directory. Your owner account is ready.`,
+      "",
+      "Open The Business Directory, choose Owner, and enter this same email address. We will email you a secure six-digit sign-in code. Your admin controls which owner tools are enabled.",
+      "",
+      "Your signed enrollment agreement is attached to this message.",
       "",
       "We created a non-public draft storefront from the details you shared. Our next step is to complete the storefront draft, add available business information, prepare products or services where applicable, and send you a preview for approval before anything is published.",
       "",
@@ -131,7 +122,7 @@ export function marketDirectoryStorefrontEnrollmentEmail(record) {
       "Your part is easy: review the preview when we send it and let us know what should change. We take care of the setup work.",
       "",
       "American Dev Corp",
-      "The Market Directory"
+      "The Business Directory"
     ].join("\n")
   };
 }
@@ -149,8 +140,8 @@ export function marketDirectoryProductDecisionEmail(record) {
   return {
     to: payload.store_host_email,
     subject: approved
-      ? `The Market Directory product approved: ${productTitle}`
-      : `The Market Directory product needs changes: ${productTitle}`,
+      ? `The Business Directory product approved: ${productTitle}`
+      : `The Business Directory product needs changes: ${productTitle}`,
     text: [
       `Hello ${payload.owner_name || "Store Host"},`,
       "",
@@ -161,7 +152,7 @@ export function marketDirectoryProductDecisionEmail(record) {
       `Review note: ${reviewNote}`,
       "",
       approved
-        ? "Your product is now eligible to appear in The Market Directory when your storefront is public/listed."
+        ? "Your product is now eligible to appear in The Business Directory when your storefront is public/listed."
         : "Please update the product details in your Store Host dashboard and resubmit it for review.",
       "",
       "American Dev Corp"
